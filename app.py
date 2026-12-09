@@ -32,6 +32,19 @@ try:
 except json.JSONDecodeError:
     EXCLUSIONES = []
 
+# Paletas de rojo navideño aleatorias por sesión
+PALETAS_ROJAS = [
+    {"oscuro": "#4a0e17", "medio": "#9e1b32", "brillo": "#e63946"},  # Rojo Carmesí
+    {"oscuro": "#3d0814", "medio": "#7b1113", "brillo": "#c0392b"},  # Vino Navideño
+    {"oscuro": "#4f0d0d", "medio": "#b82121", "brillo": "#ff4d4d"},  # Rojo Santa
+    {"oscuro": "#420c1c", "medio": "#a4161a", "brillo": "#d90429"},  # Rojo Cereza
+]
+
+if "tema_rojo" not in st.session_state:
+    st.session_state.tema_rojo = random.choice(PALETAS_ROJAS)
+
+tema = st.session_state.tema_rojo
+
 # ==========================================
 # 2. SEGURIDAD DE CONTRASEÑAS (HASH + SALT)
 # ==========================================
@@ -81,16 +94,29 @@ def registrar_usuario(usuario_id: str, nombre_mostrar: str, password: str, telef
         "nombre": nombre_mostrar.strip(),
         "password_hash": hashear_password(password),
         "tel": "".join(filter(str.isdigit, telefono)),
-        "deseos": "",
+        "deseos_lista": ["", "", ""],
         "creado": firestore.SERVER_TIMESTAMP
     })
 
 def eliminar_usuario(usuario_id: str):
     db.collection(COL_USUARIOS).document(usuario_id).delete()
 
-def guardar_deseos(usuario_id: str, deseos: str):
+def obtener_lista_deseos(info_usuario: dict) -> list:
+    lista = info_usuario.get("deseos_lista")
+    if isinstance(lista, list) and len(lista) == 3:
+        return [str(x).strip() for x in lista]
+    # Compatibilidad si había un texto guardado antes
+    texto_viejo = info_usuario.get("deseos", "").strip()
+    if texto_viejo:
+        return [texto_viejo, "", ""]
+    return ["", "", ""]
+
+def guardar_deseos(usuario_id: str, deseos_lista: list):
+    limpios = [d.strip() for d in deseos_lista[:3]]
+    while len(limpios) < 3:
+        limpios.append("")
     db.collection(COL_USUARIOS).document(usuario_id).set({
-        "deseos": deseos.strip(),
+        "deseos_lista": limpios,
         "actualizado": firestore.SERVER_TIMESTAMP
     }, merge=True)
 
@@ -118,32 +144,76 @@ def reiniciar_sorteo():
     db.collection(COL_CONFIG).document("config_sorteo").delete()
 
 # ==========================================
-# 4. ESTILOS CSS Y ANIMACIONES NAVIDEÑAS
+# 4. ESTILOS CSS, LUCES Y DECORACIÓN NAVIDEÑA
 # ==========================================
-st.markdown("""
+css_template = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@300;400;600&display=swap');
 
 .stApp {
-    background: linear-gradient(135deg, #0b1d26 0%, #14362d 50%, #1c1124 100%);
+    background: radial-gradient(circle at 15% 20%, __ROJO_OSCURO__ 0%, transparent 45%),
+                radial-gradient(circle at 85% 80%, __ROJO_OSCURO__ 0%, transparent 45%),
+                linear-gradient(135deg, #0b1d26 0%, #14362d 50%, #1c1124 100%);
     color: #ffffff;
     font-family: 'Poppins', sans-serif;
 }
+
+/* Serie de luces navideñas sutil en el borde superior */
+.lights-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    padding: 4px 0;
+    z-index: 9998;
+    pointer-events: none;
+}
+
+.light-bulb {
+    width: 10px;
+    height: 14px;
+    border-radius: 50% 50% 45% 45%;
+    animation: twinkle 2s infinite alternate;
+}
+
+.light-red { background: __ROJO_BRILLO__; box-shadow: 0 0 12px __ROJO_BRILLO__; animation-delay: 0s; }
+.light-gold { background: #ffd700; box-shadow: 0 0 12px #ffd700; animation-delay: 0.6s; }
+.light-green { background: #2ecc71; box-shadow: 0 0 12px #2ecc71; animation-delay: 1.2s; }
+
+@keyframes twinkle {
+    0% { opacity: 0.35; transform: scale(0.9); }
+    100% { opacity: 1; transform: scale(1.1); }
+}
+
+/* Adornos translúcidos en las esquinas (no estorban) */
+.deco-corner {
+    position: fixed;
+    bottom: 12px;
+    font-size: 3.5rem;
+    opacity: 0.16;
+    z-index: 0;
+    pointer-events: none;
+    user-select: none;
+}
+.deco-left { left: 16px; }
+.deco-right { right: 16px; }
 
 .titulo-navidad {
     font-family: 'Mountains of Christmas', cursive;
     font-size: 3.5rem;
     text-align: center;
     color: #ffd700;
-    text-shadow: 0 0 15px rgba(255, 215, 0, 0.6), 2px 2px 4px #000;
+    text-shadow: 0 0 18px __ROJO_BRILLO__, 2px 2px 4px #000;
     margin-bottom: 0px;
 }
 
 .subtitulo {
     text-align: center;
-    color: #d4e6f1;
+    color: #f5d6d6;
     font-size: 1rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.8rem;
 }
 
 .glass-card {
@@ -151,11 +221,22 @@ st.markdown("""
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-radius: 20px;
-    border: 1px solid rgba(255, 215, 0, 0.3);
-    padding: 1.6rem;
+    border: 1px solid rgba(255, 215, 0, 0.35);
+    border-top: 3px solid __ROJO_BRILLO__;
+    padding: 1.5rem;
     box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
     text-align: center;
     margin-bottom: 1.2rem;
+}
+
+.deseo-item {
+    background: rgba(0, 0, 0, 0.28);
+    border-left: 4px solid __ROJO_BRILLO__;
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.6rem;
+    text-align: left;
+    font-size: 0.95rem;
 }
 
 @keyframes shake {
@@ -181,12 +262,12 @@ st.markdown("""
 }
 
 .tarjeta-revelada {
-    background: linear-gradient(145deg, #8e1616, #b82121);
+    background: linear-gradient(145deg, __ROJO_OSCURO__, __ROJO_MEDIO__);
     border: 2px solid #ffd700;
     border-radius: 20px;
     padding: 2rem;
     text-align: center;
-    box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.35);
     animation: revealPop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
     margin: 1.5rem 0;
 }
@@ -232,7 +313,7 @@ st.markdown("""
 .snowflake:nth-of-type(7) { left: 90%; animation-delay: 5s, 2s; font-size: 1.1em; }
 
 div.stButton > button, div.stFormSubmitButton > button {
-    background: linear-gradient(90deg, #c0392b, #e74c3c);
+    background: linear-gradient(90deg, __ROJO_MEDIO__, __ROJO_BRILLO__);
     color: white;
     border: 1px solid #ffd700;
     border-radius: 12px;
@@ -264,13 +345,37 @@ div.stButton > button:hover, div.stFormSubmitButton > button:hover {
 }
 </style>
 
+<div class="lights-bar" aria-hidden="true">
+  <div class="light-bulb light-red"></div>
+  <div class="light-bulb light-gold"></div>
+  <div class="light-bulb light-green"></div>
+  <div class="light-bulb light-red"></div>
+  <div class="light-bulb light-gold"></div>
+  <div class="light-bulb light-green"></div>
+  <div class="light-bulb light-red"></div>
+  <div class="light-bulb light-gold"></div>
+  <div class="light-bulb light-green"></div>
+  <div class="light-bulb light-red"></div>
+</div>
+
+<div class="deco-corner deco-left" aria-hidden="true">🎄</div>
+<div class="deco-corner deco-right" aria-hidden="true">🎅</div>
+
 <div class="snowflakes" aria-hidden="true">
   <div class="snowflake">❄</div><div class="snowflake">❅</div>
   <div class="snowflake">❆</div><div class="snowflake">❄</div>
   <div class="snowflake">❅</div><div class="snowflake">❆</div>
   <div class="snowflake">❄</div>
 </div>
-""", unsafe_allow_html=True)
+"""
+
+css_final = (
+    css_template
+    .replace("__ROJO_OSCURO__", tema["oscuro"])
+    .replace("__ROJO_MEDIO__", tema["medio"])
+    .replace("__ROJO_BRILLO__", tema["brillo"])
+)
+st.markdown(css_final, unsafe_allow_html=True)
 
 # ==========================================
 # 5. ESTADO DE SESIÓN Y ENCABEZADO
@@ -301,13 +406,11 @@ if st.session_state.usuario_id is None:
             entrar = st.form_submit_button("Entrar al Polo Norte ✨")
 
             if entrar:
-                # 1. Acceso como Superusuario (Admin)
                 if usuario_ing == ADMIN_USER and pass_ing == ADMIN_PIN:
                     st.session_state.usuario_id = ADMIN_USER
                     st.session_state.es_admin = True
                     st.rerun()
 
-                # 2. Acceso como participante registrado en Firestore
                 datos_user = obtener_usuario(usuario_ing)
                 if datos_user and verificar_password(pass_ing, datos_user.get("password_hash", "")):
                     st.session_state.usuario_id = usuario_ing
@@ -380,7 +483,8 @@ elif st.session_state.es_admin:
         st.caption("Aún no se ha registrado nadie. Comparte el enlace de la app para que creen su cuenta.")
     else:
         for uid, info in sorted(usuarios_reg.items()):
-            tiene_deseos = "✅ Con deseos" if info.get("deseos", "").strip() else "⏳ Sin deseos"
+            lista_d = obtener_lista_deseos(info)
+            tiene_deseos = "✅ Con deseos" if any(lista_d) else "⏳ Sin deseos"
             c1, c2, c3 = st.columns([2, 2, 2])
             with c1:
                 st.markdown(f"**{info.get('nombre', uid)}** (`{uid}`)")
@@ -436,7 +540,7 @@ else:
             <div class="glass-card">
                 <div style="font-size: 4rem;">⏳</div>
                 <h4 style="color: #ffd700;">El sorteo aún no se realiza</h4>
-                <p style="font-size: 0.95rem;">Aprovecha para llenar tu <b>Lista de Deseos</b> en la siguiente pestaña. Te avisaremos en cuanto Santa haga el sorteo.</p>
+                <p style="font-size: 0.95rem;">Aprovecha para llenar tus <b>3 ideas de regalo</b> en la siguiente pestaña. Te avisaremos en cuanto Santa haga el sorteo.</p>
             </div>
             """, unsafe_allow_html=True)
         else:
@@ -465,7 +569,8 @@ else:
                         st.balloons()
                         st.rerun()
                 else:
-                    deseos_amigo = amigo_info.get("deseos", "").strip() or "Aún no ha escrito su lista de deseos. ¡Dile que entre a llenarla! 🎅"
+                    lista_amigo = [d for d in obtener_lista_deseos(amigo_info) if d]
+
                     st.markdown(f"""
                     <div class="tarjeta-revelada">
                         <p style="letter-spacing: 2px; text-transform: uppercase; font-size: 0.9rem; margin: 0;">Te tocó regalarle a:</p>
@@ -474,10 +579,18 @@ else:
                     </div>
                     """, unsafe_allow_html=True)
 
+                    if lista_amigo:
+                        items_html = "".join(
+                            f'<div class="deseo-item"><b>🎁 Opción {i+1}:</b> {d}</div>'
+                            for i, d in enumerate(lista_amigo)
+                        )
+                    else:
+                        items_html = '<p style="color:#ccc;">Aún no ha escrito su lista de deseos. ¡Dile que entre a llenarla! 🎅</p>'
+
                     st.markdown(f"""
                     <div class="glass-card" style="text-align: left;">
                         <h4 style="color: #ffd700; margin-top: 0;">💡 Pistas y deseos de {amigo_nombre}:</h4>
-                        <p style="white-space: pre-line; margin-bottom: 0;">{deseos_amigo}</p>
+                        {items_html}
                     </div>
                     """, unsafe_allow_html=True)
 
@@ -489,18 +602,18 @@ else:
         st.markdown("""
         <div class="glass-card" style="text-align: left;">
             <h4 style="color: #ffd700; margin-top: 0;">Ayuda a tu amigo secreto</h4>
-            <p style="font-size: 0.9rem; margin-bottom: 0;">Escribe 3 ideas de regalo, tu talla o colores favoritos. Quien te sacó podrá verlo al instante.</p>
+            <p style="font-size: 0.9rem; margin-bottom: 0;">Escribe hasta 3 ideas de regalo (incluye tallas o colores favoritos). Quien te sacó podrá verlas al instante.</p>
         </div>
         """, unsafe_allow_html=True)
 
-        deseos_actuales = mi_info.get("deseos", "")
-        nuevos_deseos = st.text_area(
-            "Tus ideas de regalo:",
-            value=deseos_actuales,
-            height=150,
-            placeholder="Ej.\n1. Taza térmica negra\n2. Sudadera talla M\n3. Libro de ciencia ficción"
-        )
+        d1_act, d2_act, d3_act = obtener_lista_deseos(mi_info)
 
-        if st.button("Guardar mi lista de deseos 🎄"):
-            guardar_deseos(uid, nuevos_deseos or "Sorpréndeme 🎁")
-            st.success("¡Lista guardada en Firestore! Tu amigo secreto ya puede ver tus pistas.")
+        with st.form("form_deseos"):
+            deseo_1 = st.text_input("🎁 Opción de regalo 1", value=d1_act, placeholder="Ej. Taza térmica negra")
+            deseo_2 = st.text_input("🎁 Opción de regalo 2", value=d2_act, placeholder="Ej. Sudadera talla M")
+            deseo_3 = st.text_input("🎁 Opción de regalo 3", value=d3_act, placeholder="Ej. Libro o chocolates amargos")
+            guardar_btn = st.form_submit_button("Guardar mi lista de deseos 🎄")
+
+            if guardar_btn:
+                guardar_deseos(uid, [deseo_1, deseo_2, deseo_3])
+                st.success("¡Tus 3 opciones quedaron guardadas en Firestore!")
