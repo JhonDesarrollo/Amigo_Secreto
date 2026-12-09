@@ -1,6 +1,7 @@
 import streamlit as st
 import random
 import time
+from google.cloud import firestore
 
 st.set_page_config(
     page_title="Intercambio Navideño 2026",
@@ -11,42 +12,49 @@ st.set_page_config(
 # ==========================================
 # 1. CONFIGURACIÓN DEL INTERCAMBIO
 # ==========================================
-# Cambia esta frase una sola vez antes de compartir el enlace y no la vuelvas a modificar
-SEMILLA_SECRETA = "Navidad_2026_ClaveUnica"
+SEMILLA_SECRETA = "Navidad_2026_ClaveUnica"  # Cámbiala una vez y no la toques
 PRESUPUESTO = "$500 MXN"
 FECHA_EVENTO = "24 de diciembre de 2026"
+COLECCION_FIRESTORE = "intercambio_navideno_2026"
 
-# Lista de participantes, su PIN de acceso y sus ideas de regalo
+# Lista de participantes y su PIN de acceso
 PARTICIPANTES = [
-    {
-        "nombre": "Jhon",
-        "pin": "1234",
-        "deseos": "1. Taza térmica negra\n2. Sudadera talla M\n3. Libro de ciencia ficción"
-    },
-    {
-        "nombre": "Ana",
-        "pin": "5678",
-        "deseos": "1. Vela aromática\n2. Audífonos inalámbricos\n3. Termo para café"
-    },
-    {
-        "nombre": "Carlos",
-        "pin": "4321",
-        "deseos": "1. Playera talla L\n2. Café en grano\n3. Juego de mesa"
-    },
-    {
-        "nombre": "Sofía",
-        "pin": "8765",
-        "deseos": "1. Kit de skincare\n2. Agenda 2027\n3. Chocolates amargos"
-    },
+    {"nombre": "Jhon", "pin": "1234"},
+    {"nombre": "Ana", "pin": "5678"},
+    {"nombre": "Carlos", "pin": "4321"},
+    {"nombre": "Sofía", "pin": "8765"},
 ]
 
-# Pares de personas que NO pueden sacarse entre sí (opcional)
+# Pares de personas que NO pueden sacarse entre sí
 EXCLUSIONES = [
     ("Jhon", "Ana"),
 ]
 
 # ==========================================
-# 2. MOTOR DE SORTEO DETERMINISTA (SIN SPOILERS)
+# 2. CONEXIÓN A FIRESTORE (NATIVA EN CLOUD RUN)
+# ==========================================
+@st.cache_resource
+def obtener_db():
+    return firestore.Client()
+
+db = obtener_db()
+
+def leer_deseos(nombre: str) -> str:
+    doc = db.collection(COLECCION_FIRESTORE).document(nombre).get()
+    if doc.exists:
+        texto = doc.to_dict().get("deseos", "").strip()
+        if texto:
+            return texto
+    return "Aún no ha escrito su lista de deseos. ¡Dile que entre a llenarla! 🎅"
+
+def guardar_deseos(nombre: str, deseos: str):
+    db.collection(COLECCION_FIRESTORE).document(nombre).set(
+        {"deseos": deseos.strip(), "actualizado": firestore.SERVER_TIMESTAMP},
+        merge=True
+    )
+
+# ==========================================
+# 3. MOTOR DE SORTEO DETERMINISTA (SIN SPOILERS)
 # ==========================================
 @st.cache_data
 def obtener_sorteo():
@@ -63,29 +71,26 @@ def obtener_sorteo():
                 p["nombre"]: {
                     "pin": p["pin"],
                     "asignado": asignaciones[p["nombre"]],
-                    "deseos": p["deseos"],
                 }
                 for p in PARTICIPANTES
             }
-    raise ValueError("No se encontró una combinación válida. Revisa la lista de EXCLUSIONES.")
+    raise ValueError("No se encontró una combinación válida. Revisa las EXCLUSIONES.")
 
 datos = obtener_sorteo()
 
 # ==========================================
-# 3. ESTILOS CSS Y ANIMACIONES NAVIDEÑAS
+# 4. ESTILOS CSS Y ANIMACIONES NAVIDEÑAS
 # ==========================================
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@300;400;600&display=swap');
 
-/* Fondo invernal nocturno */
 .stApp {
     background: linear-gradient(135deg, #0b1d26 0%, #14362d 50%, #1c1124 100%);
     color: #ffffff;
     font-family: 'Poppins', sans-serif;
 }
 
-/* Títulos navideños */
 .titulo-navidad {
     font-family: 'Mountains of Christmas', cursive;
     font-size: 3.6rem;
@@ -102,7 +107,6 @@ st.markdown("""
     margin-bottom: 2rem;
 }
 
-/* Tarjeta Glassmorphism */
 .glass-card {
     background: rgba(255, 255, 255, 0.08);
     backdrop-filter: blur(12px);
@@ -115,7 +119,6 @@ st.markdown("""
     margin-bottom: 1.5rem;
 }
 
-/* Animación de caja de regalo vibrando */
 @keyframes shake {
     0%, 100% { transform: rotate(0deg) scale(1); }
     20% { transform: rotate(-8deg) scale(1.08); }
@@ -132,7 +135,6 @@ st.markdown("""
     margin: 1rem 0;
 }
 
-/* Animación de revelación del nombre */
 @keyframes revealPop {
     0% { opacity: 0; transform: scale(0.5) translateY(20px); }
     70% { transform: scale(1.08) translateY(-5px); }
@@ -158,7 +160,6 @@ st.markdown("""
     margin: 0.5rem 0;
 }
 
-/* Nieve cayendo continuamente */
 .snowflake {
     color: #fff;
     font-size: 1.2em;
@@ -191,7 +192,6 @@ st.markdown("""
 .snowflake:nth-of-type(6) { left: 78%; animation-delay: 3s, 0.5s; }
 .snowflake:nth-of-type(7) { left: 90%; animation-delay: 5s, 2s; font-size: 1.1em; }
 
-/* Botones personalizados */
 div.stButton > button, div.stFormSubmitButton > button {
     background: linear-gradient(90deg, #c0392b, #e74c3c);
     color: white;
@@ -218,16 +218,13 @@ div.stButton > button:hover, div.stFormSubmitButton > button:hover {
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 4. ESTADO DE SESIÓN
+# 5. ESTADO DE SESIÓN Y ENCABEZADO
 # ==========================================
 if "usuario" not in st.session_state:
     st.session_state.usuario = None
 if "revelado" not in st.session_state:
     st.session_state.revelado = False
 
-# ==========================================
-# 5. ENCABEZADO
-# ==========================================
 st.markdown('<div class="titulo-navidad">🎄 Intercambio Navideño 🎄</div>', unsafe_allow_html=True)
 st.markdown(f'<div class="subtitulo">Fecha del intercambio: {FECHA_EVENTO} • Presupuesto: {PRESUPUESTO}</div>', unsafe_allow_html=True)
 
@@ -255,9 +252,7 @@ if st.session_state.usuario is None:
 # ==========================================
 else:
     usuario = st.session_state.usuario
-    mi_info = datos[usuario]
-    amigo_secreto = mi_info["asignado"]
-    deseos_amigo = datos[amigo_secreto]["deseos"]
+    amigo_secreto = datos[usuario]["asignado"]
 
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -268,7 +263,7 @@ else:
             st.session_state.revelado = False
             st.rerun()
 
-    tab1, tab2 = st.tabs(["🎁 Mi Amigo Secreto", "📝 Mis Pistas Registradas"])
+    tab1, tab2 = st.tabs(["🎁 Mi Amigo Secreto", "📝 Mi Lista de Deseos"])
 
     with tab1:
         if not st.session_state.revelado:
@@ -288,6 +283,7 @@ else:
                 st.balloons()
                 st.rerun()
         else:
+            deseos_amigo = leer_deseos(amigo_secreto)
             st.markdown(f"""
             <div class="tarjeta-revelada">
                 <p style="letter-spacing: 2px; text-transform: uppercase; font-size: 0.9rem; margin: 0;">Te tocó regalarle a:</p>
@@ -308,12 +304,24 @@ else:
                 st.rerun()
 
     with tab2:
-        st.markdown(f"""
+        st.markdown("""
         <div class="glass-card" style="text-align: left;">
-            <h4 style="color: #ffd700; margin-top: 0;">Tus pistas actuales para tu amigo secreto:</h4>
-            <p style="white-space: pre-line;">{mi_info['deseos']}</p>
-            <p style="font-size: 0.85rem; color: #ccc; margin-bottom: 0;">
-                Si quieres cambiar o agregar alguna idea de regalo, avísale al organizador para actualizarlo.
-            </p>
+            <h4 style="color: #ffd700; margin-top: 0;">Ayuda a tu amigo secreto</h4>
+            <p style="font-size: 0.9rem; margin-bottom: 0;">Escribe 3 ideas de regalo, tu talla o colores favoritos. Quien te sacó podrá verlo al instante.</p>
         </div>
         """, unsafe_allow_html=True)
+
+        deseos_actuales = leer_deseos(usuario)
+        if "Aún no ha escrito" in deseos_actuales:
+            deseos_actuales = ""
+
+        nuevos_deseos = st.text_area(
+            "Tus ideas de regalo:",
+            value=deseos_actuales,
+            height=150,
+            placeholder="Ej.\n1. Taza térmica negra\n2. Sudadera talla M\n3. Libro de ciencia ficción"
+        )
+
+        if st.button("Guardar mi lista de deseos 🎄"):
+            guardar_deseos(usuario, nuevos_deseos or "Sorpréndeme 🎁")
+            st.success("¡Lista guardada en la nube! Tu amigo secreto ya puede ver tus pistas.")
