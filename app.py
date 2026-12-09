@@ -267,31 +267,35 @@ st.markdown(f'<div class="subtitulo">Fecha: {FECHA_EVENTO} • Presupuesto: {PRE
 # 5. VISTA 1: PANEL DE LOGIN
 # ==========================================
 if st.session_state.usuario is None:
-    st.markdown('<div class="glass-card"><h3 style="margin:0;">🎅 Inicia sesión con tu PIN</h3></div>', unsafe_allow_html=True)
-
-    opciones_login = sorted(list(USUARIOS.keys())) + [f"👑 Admin ({ADMIN_USER})"]
+    st.markdown('<div class="glass-card"><h3 style="margin:0;">🎅 Inicia sesión con tu usuario y PIN</h3></div>', unsafe_allow_html=True)
 
     with st.form("login_form"):
-        seleccion = st.selectbox("¿Quién eres?", opciones_login)
-        pin_ingresado = st.text_input("Tu PIN secreto", type="password", max_chars=8)
+        usuario_ingresado = st.text_input("Tu usuario", placeholder="Ej. edgar").strip().lower()
+        pin_ingresado = st.text_input("Tu PIN secreto", type="password", max_chars=8).strip()
         entrar = st.form_submit_button("Entrar al Polo Norte ✨")
 
         if entrar:
-            if seleccion == f"👑 Admin ({ADMIN_USER})":
-                if pin_ingresado.strip() == ADMIN_PIN:
-                    st.session_state.usuario = ADMIN_USER
-                    st.session_state.es_admin = True
-                    st.rerun()
-                else:
-                    st.error("PIN de administrador incorrecto.")
-            else:
-                if USUARIOS[seleccion]["pin"] == pin_ingresado.strip():
-                    st.session_state.usuario = seleccion
+            # Mapa en minúsculas para evitar errores por mayúsculas/espacios
+            usuarios_lower = {k.lower(): k for k in USUARIOS.keys()}
+
+            # 1. Verifica si entra como Superusuario (Admin)
+            if usuario_ingresado == ADMIN_USER.lower() and pin_ingresado == ADMIN_PIN:
+                st.session_state.usuario = ADMIN_USER
+                st.session_state.es_admin = True
+                st.rerun()
+
+            # 2. Verifica si entra como participante normal
+            elif usuario_ingresado in usuarios_lower:
+                nombre_real = usuarios_lower[usuario_ingresado]
+                if USUARIOS[nombre_real]["pin"] == pin_ingresado:
+                    st.session_state.usuario = nombre_real
                     st.session_state.es_admin = False
                     st.session_state.revelado = False
                     st.rerun()
                 else:
-                    st.error("PIN incorrecto. Verifica tu clave con el organizador.")
+                    st.error("Usuario o PIN incorrecto.")
+            else:
+                st.error("Usuario o PIN incorrecto.")
 
 # ==========================================
 # 6. VISTA 2: PANEL DE SUPERUSUARIO (ADMIN)
