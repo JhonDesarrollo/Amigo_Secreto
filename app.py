@@ -147,6 +147,9 @@ def reiniciar_sorteo():
 # 4. ESTILOS CSS, LUCES Y DECORACIÓN NAVIDEÑA
 # ==========================================
 css_template = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@300;400;600&display=swap');
+
 /* Quitar la barra blanca superior de Streamlit */
 header[data-testid="stHeader"] {
     background: transparent !important;
@@ -191,8 +194,6 @@ div[data-testid="stForm"] {
     border-radius: 16px !important;
     padding: 1.2rem !important;
 }
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@300;400;600&display=swap');
 
 .stApp {
     background: radial-gradient(circle at 15% 20%, __ROJO_OSCURO__ 0%, transparent 45%),
