@@ -86,6 +86,8 @@ def obtener_todos_los_usuarios():
     return {doc.id: doc.to_dict() for doc in docs}
 
 def obtener_usuario(usuario_id: str):
+    if not usuario_id or "/" in usuario_id:
+        return None
     doc = db.collection(COL_USUARIOS).document(usuario_id).get()
     return doc.to_dict() if doc.exists else None
 
@@ -406,6 +408,21 @@ if st.session_state.usuario_id is None:
             entrar = st.form_submit_button("Entrar al Polo Norte ✨")
 
             if entrar:
+                if not usuario_ing or not pass_ing:
+                    st.warning("Por favor escribe tu usuario y contraseña.")
+                elif usuario_ing == ADMIN_USER and pass_ing == ADMIN_PIN:
+                    st.session_state.usuario_id = ADMIN_USER
+                    st.session_state.es_admin = True
+                    st.rerun()
+                else:
+                    datos_user = obtener_usuario(usuario_ing)
+                    if datos_user and verificar_password(pass_ing, datos_user.get("password_hash", "")):
+                        st.session_state.usuario_id = usuario_ing
+                        st.session_state.es_admin = False
+                        st.session_state.revelado = False
+                        st.rerun()
+                    else:
+                        st.error("Usuario o contraseña incorrectos.")
                 if usuario_ing == ADMIN_USER and pass_ing == ADMIN_PIN:
                     st.session_state.usuario_id = ADMIN_USER
                     st.session_state.es_admin = True
