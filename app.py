@@ -147,6 +147,50 @@ def reiniciar_sorteo():
 # 4. ESTILOS CSS, LUCES Y DECORACIÓN NAVIDEÑA
 # ==========================================
 css_template = """
+/* Quitar la barra blanca superior de Streamlit */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+
+/* Mejorar contraste de las pestañas (Iniciar Sesión / Registrarme) */
+button[data-baseweb="tab"] {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    border-radius: 10px 10px 0 0 !important;
+    padding: 0.5rem 1rem !important;
+    margin-right: 6px !important;
+}
+
+button[data-baseweb="tab"] p {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    font-size: 1rem !important;
+}
+
+/* Pestaña seleccionada en dorado */
+button[data-baseweb="tab"][aria-selected="true"] {
+    background-color: rgba(255, 215, 0, 0.18) !important;
+    border-bottom: 3px solid #ffd700 !important;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] p {
+    color: #ffd700 !important;
+}
+
+/* Forzar color blanco en todas las etiquetas de los campos (Usuario, Contraseña, etc.) */
+div[data-testid="stWidgetLabel"] p,
+label,
+.stMarkdown p {
+    color: #ffffff !important;
+    font-weight: 500 !important;
+}
+
+/* Fondo sutil para el cuadro del formulario */
+div[data-testid="stForm"] {
+    background: rgba(0, 0, 0, 0.35) !important;
+    border: 1px solid rgba(255, 215, 0, 0.4) !important;
+    border-radius: 16px !important;
+    padding: 1.2rem !important;
+}
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@300;400;600&display=swap');
 
